@@ -26,10 +26,35 @@ For Android check that the `minSdkVersion` in `<YOUR_APP>/build.gradle` is &#880
 
 #### Install for iOS
 
-From your podfile directory, run the following command to fetch the project dependencies:
+> **Required since plugin version 5.4.51.** CocoaPods Trunk became read-only on
+> December 2nd 2026 and is permanently frozen at MetaMapSDK `3.23.33`. To receive
+> `3.23.34` or newer you must reference the MetaMap iOS SDK directly from its git
+> tag. Without this step `pod install` fails with
+> *"None of your spec sources contain a spec satisfying the dependency: MetaMapSDK"*.
+
+Add the following line to your app's `Podfile`, inside your target block:
+
+```ruby
+target 'YourApp' do
+  # ... your existing config, use_native_modules!, etc.
+
+  pod 'MetaMapSDK', :git => 'https://github.com/GetMetaMap/metamap-ios-sdk.git',
+                    :tag => '3.23.34'
+end
+```
+
+Then, from your Podfile directory, run the following command to fetch the project dependencies:
 ```bash
    pod install
    ```
+
+You should see `Installing MetaMapSDK (3.23.34)` in the output. If you instead see
+a resolution error, confirm the `pod 'MetaMapSDK', :git => ...` line above is
+present and that the `:tag` matches the version this plugin depends on.
+
+Alternatively, if your project uses Swift Package Manager, add the package
+`https://github.com/GetMetaMap/metamap-ios-sdk.git` and select the `MetaMapSDK`
+product instead of adding the Podfile entry.
 Add the following to your `info.plist` file to grant camera, microphone, and photo gallery access:
 ```bash
    <key>NSCameraUsageDescription</key>
