@@ -26,6 +26,28 @@ For Android check that the `minSdkVersion` in `<YOUR_APP>/build.gradle` is &#880
 
 #### Install for iOS
 
+MetaMap requires **iOS 15.6 or newer**. Make sure your app's deployment target is
+at least that, then follow either Swift Package Manager or CocoaPods below.
+
+##### Swift Package Manager (React Native 0.89 and newer)
+
+React Native 0.89 builds iOS apps with Swift Package Manager by default. This
+plugin ships its own manifest at `ios/Package.swift`, so autolinking picks it up
+and resolves MetaMapSDK for you — there is nothing to add by hand:
+
+```bash
+npx react-native spm update
+```
+
+Then build as usual with `npx react-native run-ios`. The first build after adding
+the library may stop with *"native modules changed. Build again."*; build once more
+and it will compile.
+
+Because the manifest pulls MetaMapSDK straight from its git tag, the frozen
+CocoaPods Trunk index described below does not affect SwiftPM projects.
+
+##### CocoaPods
+
 > **Required since plugin version 5.4.51.** CocoaPods Trunk became read-only on
 > December 2nd 2026 and is permanently frozen at MetaMapSDK `3.23.33`. To receive
 > `3.23.34` or newer you must reference the MetaMap iOS SDK directly from its git
@@ -35,6 +57,8 @@ For Android check that the `minSdkVersion` in `<YOUR_APP>/build.gradle` is &#880
 Add the following line to your app's `Podfile`, inside your target block:
 
 ```ruby
+platform :ios, '15.6'
+
 target 'YourApp' do
   # ... your existing config, use_native_modules!, etc.
 
@@ -52,9 +76,9 @@ You should see `Installing MetaMapSDK (3.23.34)` in the output. If you instead s
 a resolution error, confirm the `pod 'MetaMapSDK', :git => ...` line above is
 present and that the `:tag` matches the version this plugin depends on.
 
-Alternatively, if your project uses Swift Package Manager, add the package
-`https://github.com/GetMetaMap/metamap-ios-sdk.git` and select the `MetaMapSDK`
-product instead of adding the Podfile entry.
+Expo projects do not need either edit: the bundled config plugin raises the
+deployment target and adds the git-sourced pod during `expo prebuild`.
+
 Add the following to your `info.plist` file to grant camera, microphone, and photo gallery access:
 ```bash
    <key>NSCameraUsageDescription</key>

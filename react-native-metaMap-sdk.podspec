@@ -13,9 +13,13 @@ Pod::Spec.new do |s|
   s.license      = "MIT"
   # s.license    = { :type => "MIT", :file => "FILE_LICENSE" }
   s.authors      = { "Avo Sukiasyan" => "avetik.sukiasyan@metamap.com" }
-  s.platforms    = { :ios => "13.0" }
+  # Keep in sync with `platforms` in ios/Package.swift and with MetaMapSDK's
+  # own manifest, which requires iOS 15.6.
+  s.platforms    = { :ios => "15.6" }
   s.source           = { :path => '.' }
   s.static_framework = true
+  # The same sources the SwiftPM target in ios/Package.swift compiles, so
+  # CocoaPods and Swift Package Manager stay in step.
   s.source_files = "ios/**/*.{h,m,swift}"
   s.requires_arc = true
   s.dependency "React"

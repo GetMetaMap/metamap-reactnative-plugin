@@ -1,6 +1,6 @@
 {
   "name": "react-native-metamap-sdk",
-  "version": "5.4.52",
+  "version": "5.4.53",
   "title": "React Native MetaMap ID SDK",
   "description": "Official MetaMap (Mati) React Native SDK",
   "main": "index.js",
@@ -9,6 +9,9 @@
     "name": "MetaMapRNSdkSpec",
     "type": "modules",
     "jsSrcsDir": "src"
+  },
+  "swiftpmConfig": {
+    "name": "MetaMapRNSdk"
   },
   "files": [
     "index.js",
@@ -30,7 +33,8 @@
     "build": "expo-module build",
     "clean": "expo-module clean",
     "prepare": "expo-module prepare",
-    "test": "expo-module test"
+    "test": "jest",
+    "typecheck:test": "tsc --project test/tsconfig.json"
   },
   "peerDependencies": {
     "react": ">=18.0.0",

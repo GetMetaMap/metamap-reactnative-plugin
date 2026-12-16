@@ -24,7 +24,7 @@
 
 /* Begin PBXFileReference section */
 		134814201AA4EA6300B7C361 /* libMatiGlobalIdSdk.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMatiGlobalIdSdk.a; sourceTree = BUILT_PRODUCTS_DIR; };
-		B3E7B5881CC2AC0600A0062D /* MetaMapRNSdk.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = MetaMapRNSdk.h; sourceTree = "<group>"; };
+		B3E7B5881CC2AC0600A0062D /* MetaMapRNSdk.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = include/MetaMapRNSdk.h; sourceTree = "<group>"; };
 		B3E7B5891CC2AC0600A0062D /* MetaMapRNSdk.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = MetaMapRNSdk.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 

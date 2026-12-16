@@ -1,0 +1,14 @@
+// Editors and `yarn typecheck:test` read the tests with the same settings the
+// Expo config plugin is built under, so importing plugin/src here typechecks
+// the way it does in its own build.
+{
+  "extends": "expo-module-scripts/tsconfig.plugin",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "resolveJsonModule": true,
+    "allowJs": true,
+    "types": ["jest", "node"]
+  },
+  "include": ["./**/*.ts", "../plugin/src/**/*.ts"]
+}

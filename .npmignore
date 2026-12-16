@@ -1,0 +1,11 @@
+# An .npmignore file overrides .gitignore for packing, so Swift Package Manager
+# build output has to be excluded here too. Shipping ios/.build would otherwise
+# put a stale package graph inside the published tarball.
+.build/
+.swiftpm/
+Package.resolved
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/

@@ -3,15 +3,20 @@ import {
   AndroidConfig,
   withProjectBuildGradle,
   ConfigPlugin,
-WarningAggregator,
-ExportedConfigWithProps,
- withDangerousMod,
+  WarningAggregator,
+  ExportedConfigWithProps,
+  withDangerousMod,
   createRunOncePlugin,
 } from '@expo/config-plugins';
 import { ExpoConfig } from '@expo/config-types';
 import path from 'path';
 import fs from 'fs';
-import { InstallationPage } from './constants';
+import {
+  InstallationPage,
+  IOS_DEPLOYMENT_TARGET,
+  METAMAP_SDK_GIT,
+  METAMAP_SDK_VERSION,
+} from './constants';
 
 const pkg = require('react-native-metamap-sdk/package.json');
 
@@ -90,54 +95,133 @@ const withCamera: ConfigPlugin<{
   ]);
 };
 
-async function editPodfile(config: ExportedConfigWithProps, action: (podfile: string) => string) {
-  const podfilePath = path.join(config.modRequest.platformProjectRoot, 'Podfile');
+function podfilePath(config: ExportedConfigWithProps): string {
+  return path.join(config.modRequest.platformProjectRoot, 'Podfile');
+}
+
+/**
+ * Applies one edit to the Podfile.
+ *
+ * React Native 0.89 builds iOS apps with Swift Package Manager by default, and
+ * such a project may carry no Podfile at all — then there is nothing to patch
+ * and the SwiftPM manifest in ios/Package.swift covers the dependency instead.
+ * Each edit runs as its own mod so that one failing cannot discard another.
+ */
+async function editPodfile(
+  config: ExportedConfigWithProps,
+  label: string,
+  action: (podfile: string) => string
+) {
+  const file = podfilePath(config);
+  if (!fs.existsSync(file)) {
+    return;
+  }
   try {
-    const podfile = action(await readFileAsync(podfilePath));
-    return await saveFileAsync(podfilePath, podfile);
+    const podfile = action(await readFileAsync(file));
+    await saveFileAsync(file, podfile);
   } catch (e) {
     WarningAggregator.addWarningIOS(
-      'expo-dev-menu',
-      `Couldn't modified AppDelegate.m - ${e}.
-See the expo-dev-client installation instructions to modify your AppDelegate manually: ${InstallationPage}`
+      'react-native-metamap-sdk',
+      `Couldn't apply "${label}" to the Podfile - ${e}.
+Apply it by hand, or see the installation instructions: ${InstallationPage}`
     );
   }
 }
+
+/** Compares dotted numeric versions; negative when `a` is older than `b`. */
+function compareVersions(a: string, b: string): number {
+  const left = a.split('.').map(Number);
+  const right = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const diff = (left[i] ?? 0) - (right[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+/** Raises `platform :ios` to MetaMapSDK's minimum, never lowers it. */
+export function setIosDeploymentTarget(podfile: string, minimum: string): string {
+  const platform = /platform :ios,\s*(['"])([\d.]+)\1/;
+  const match = podfile.match(platform);
+  if (!match || compareVersions(match[2], minimum) >= 0) {
+    return podfile;
+  }
+  return podfile.replace(platform, `platform :ios, '${minimum}'`);
+}
+
+/**
+ * Points CocoaPods at the MetaMapSDK git tag.
+ *
+ * CocoaPods Trunk became read-only on 2026-12-02 and is permanently frozen at
+ * MetaMapSDK 3.23.33, so `pod install` cannot resolve newer releases from the
+ * central index. SwiftPM consumers need none of this: ios/Package.swift
+ * already declares the same git tag.
+ */
+export function setMetaMapSdkPod(podfile: string): string {
+  if (podfile.includes(METAMAP_SDK_GIT)) {
+    return podfile;
+  }
+  const target = podfile.match(/^target\s+(['"])[^'"]+\1\s+do\s*$/m);
+  if (!target || target.index === undefined) {
+    throw new Error('no application target block found');
+  }
+  const pod = `  pod 'MetaMapSDK', :git => '${METAMAP_SDK_GIT}', :tag => '${METAMAP_SDK_VERSION}'`;
+  const insertAt = target.index + target[0].length;
+  return `${podfile.slice(0, insertAt)}\n${pod}${podfile.slice(insertAt)}`;
+}
+
+const withMetaMapPodfile: ConfigPlugin = (config) => {
+  return withDangerousMod(config, [
+    'ios',
+    async (config) => {
+      await editPodfile(config, 'iOS deployment target', (podfile) =>
+        setIosDeploymentTarget(podfile, IOS_DEPLOYMENT_TARGET)
+      );
+      await editPodfile(config, 'MetaMapSDK pod', setMetaMapSdkPod);
+      return config;
+    },
+  ]);
+};
 
 const withDevMenuPodfile: ConfigPlugin = (config) => {
   return withDangerousMod(config, [
     'ios',
     async (config) => {
-      await editPodfile(config, (podfile) => {
-	
-        podfile = podfile.replace("platform :ios, '11.0'", "platform :ios, '11.4'");
+      // Only a project that already depends on expo-dev-menu gets the pod; for
+      // everyone else there is nothing to wire up.
+      let packagePath: string;
+      try {
+        packagePath = path.dirname(require.resolve('expo-dev-menu/package.json'));
+      } catch {
+        return config;
+      }
+
+      await editPodfile(config, 'expo-dev-menu pod', (podfile) => {
         // Match both variations of Ruby config:
         // unknown: pod 'expo-dev-menu', path: '../node_modules/expo-dev-menu', :configurations => :debug
         // Rubocop: pod 'expo-dev-menu', path: '../node_modules/expo-dev-menu', configurations: :debug
         if (
-          !podfile.match(
+          podfile.match(
             /pod ['"]expo-dev-menu['"],\s?path: ['"][^'"]*node_modules\/expo-dev-menu['"],\s?:?configurations:?\s(?:=>\s)?:debug/
           )
         ) {
-          const packagePath = path.dirname(require.resolve('expo-dev-menu/package.json'));
-          const relativePath = path.relative(config.modRequest.platformProjectRoot, packagePath);
-          podfile = addLines(podfile, 'use_react_native', 0, [
-            `  pod 'expo-dev-menu', path: '${relativePath}', :configurations => :debug`,
-          ]);
+          return podfile;
         }
-        return podfile;
+        const relativePath = path.relative(config.modRequest.platformProjectRoot, packagePath);
+        return addLines(podfile, 'use_react_native', 0, [
+          `  pod 'expo-dev-menu', path: '${relativePath}', :configurations => :debug`,
+        ]);
       });
       return config;
     },
   ]);
 };
 
-
 const index = (config: ExpoConfig) => {
-config = withDevMenuPodfile(config);
-config = withCamera(config);
-return config;
+  config = withMetaMapPodfile(config);
+  config = withDevMenuPodfile(config);
+  config = withCamera(config);
+  return config;
 };
-
 
 export default createRunOncePlugin(index, pkg.name, pkg.version);
